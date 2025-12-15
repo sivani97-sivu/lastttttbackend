@@ -7,71 +7,74 @@ const router = express.Router();
 
 // REGISTER USER
 router.post("/register", async (req, res) => {
-    try {
-        const { name, place, age, email, education, phone, password } = req.body;
+  try {
+    let { name, place, age, email, education, phone, password } = req.body;
 
-        const existingUser = await User.findOne({ email });
-        if (existingUser) {
-            return res.status(400).json({ message: "Email already registered" });
-        }
+    // Convert email to lowercase and trim spaces
+    email = email.trim().toLowerCase();
 
-        const hashedPassword = await bcrypt.hash(password, 10);
+    const existingUser = await User.findOne({ email });
+    if (existingUser)
+      return res.status(400).json({ message: "Email already registered" });
 
-        const newUser = new User({
-            name,
-            place,
-            age,
-            email,
-            education,
-            phone,
-            password: hashedPassword
-        });
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-        await newUser.save();
+    const newUser = new User({
+      name,
+      place,
+      age,
+      email,
+      education,
+      phone,
+      password: hashedPassword,
+    });
 
-        res.status(201).json({ message: "User registered successfully" });
+    await newUser.save();
 
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({ message: "Server error" });
-    }
+    res.status(201).json({ message: "User registered successfully" });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({ message: "Server error" });
+  }
 });
-
 
 // LOGIN USER
 router.post("/login", async (req, res) => {
-    try {
-        const { email, password } = req.body;
+  try {
+    let { email, password } = req.body;
+    email = email.trim().toLowerCase(); // match signup normalization
 
-        // 1. Check if user exists
-        const user = await User.findOne({ email });
-        if (!user) {
-            return res.status(400).json({ message: "Invalid email or password" });
-        }
+    const user = await User.findOne({ email });
+    if (!user) return res.status(400).json({ message: "Invalid email or password" });
 
-        // 2. Compare passwords
-        const isMatch = await bcrypt.compare(password, user.password);
-        if (!isMatch) {
-            return res.status(400).json({ message: "Invalid email or password" });
-        }
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) return res.status(400).json({ message: "Invalid email or password" });
 
-        // 3. Create JWT token
-        const token = jwt.sign(
-            { id: user._id, email: user.email, role: user.role },
-            process.env.JWT_SECRET,
-            { expiresIn: "1h" }
-        );
+    const token = jwt.sign(
+      { id: user._id, email: user.email, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
 
-        res.json({
-            message: "Login successful",
-            token
-        });
-
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({ message: "Server error" });
-    }
+    // Return user info + token
+    res.json({
+      message: "Login successful",
+      token,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        place: user.place,
+        age: user.age,
+        education: user.education,
+        phone: user.phone,
+      },
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({ message: "Server error" });
+  }
 });
-
 
 module.exports = router;
